@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Link na Bio</title>
+  <style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0a0a0a;
+  color: #fff;
+  line-height: 1.6;
+}
+
+.container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  margin-bottom: 1rem;
+}
+
+header h1 {
+  font-size: 1.5rem;
+  margin-bottom: 0.25rem;
+}
+
+header p {
+  color: #888;
+  font-size: 0.9rem;
+}
+
+.link-card {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+
+.link-card:hover {
+  transform: translateY(-2px);
+}
+
+.link-card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+
+.link-content {
+  padding: 1rem;
+}
+
+.link-title {
+  display: block;
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: #fff;
+  text-decoration: none;
+  margin-bottom: 1rem;
+}
+
+.actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.btn-action {
+  background: #2a2a2a;
+  border: none;
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-action:hover {
+  background: #3a3a3a;
+}
+
+.btn-action.liked {
+  background: #e11d48;
+}
+
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.8);
+}
+
+.modal-content {
+  background-color: #1a1a1a;
+  margin: 10% auto;
+  padding: 1.5rem;
+  border: 1px solid #2a2a2a;
+  width: 90%;
+  max-width: 500px;
+  border-radius: 12px;
+}
+
+.close {
+  color: #888;
+  float: right;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: #fff;
+}
+
+#comments-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 1rem 0;
+}
+
+.comment {
+  background: #0a0a0a;
+  padding: 0.75rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+}
+
+.comment strong {
+  color: #60a5fa;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.comment small {
+  color: #666;
+  font-size: 0.75rem;
+}
+
+#comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+#comment-form input, #comment-form textarea {
+  background: #0a0a0a;
+  border: 1px solid #2a2a2a;
+  color: #fff;
+  padding: 0.75rem;
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+#comment-form button {
+  background: #3b82f6;
+  border: none;
+  color: #fff;
+  padding: 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <img src="https://placehold.co/120x120" alt="Avatar" class="avatar">
+      <h1>@seunome</h1>
+      <p>Link na bio com curtidas e comentários</p>
+    </header>
+    <main id="links-container"></main>
+  </div>
+
+  <div id="comment-modal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h3 id="modal-title">Comentários</h3>
+      <div id="comments-list"></div>
+      <form id="comment-form">
+        <input type="text" id="author-name" placeholder="Seu nome" required>
+        <textarea id="comment-text" placeholder="Escreva um comentário..." required></textarea>
+        <button type="submit">Enviar comentário</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    
+const SUPABASE_URL = 'https://jtugmvljemlwynqiiiqm.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5udGpjZnBvb2NzcHV3ZXRjZnZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0MTA1MTgsImV4cCI6MjA5NTk4NjUxOH0.TKn80Y_vBO3Zhk0IJUpnEU8GjPyBpVxpsaPV8z355Po';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const USER_TOKEN = localStorage.getItem('user_token') || crypto.randomUUID();
+localStorage.setItem('user_token', USER_TOKEN);
+
+let currentLinkId = null;
+const modal = document.getElementById('comment-modal');
+const closeModal = document.querySelector('.close');
+
+async function loadLinks() {
+  const { data: links, error } = await supabase
+    .from('bio_links_with_counts')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) return console.error(error);
+
+  const { data: userLikes } = await supabase
+    .from('likes')
+    .select('link_id')
+    .eq('user_token', USER_TOKEN);
+
+  const likedIds = new Set(userLikes?.map(l => l.link_id));
+
+  document.getElementById('links-container').innerHTML = links.map(link => `
+    <div class="link-card" data-id="${link.id}">
+      ${link.image ? `<img src="${link.image}" alt="${link.title}">` : ''}
+      <div class="link-content">
+        <a href="${link.url}" target="_blank" class="link-title">${link.title}</a>
+        <div class="actions">
+          <button class="btn-action ${likedIds.has(link.id) ? 'liked' : ''}" onclick="toggleLike('${link.id}')">
+            ❤️ <span>${link.likes}</span>
+          </button>
+          <button class="btn-action" onclick="openComments('${link.id}', '${link.title}')">
+            💬 <span>${link.comments}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function toggleLike(linkId) {
+  const { data: existing } = await supabase
+    .from('likes')
+    .select('id')
+    .eq('link_id', linkId)
+    .eq('user_token', USER_TOKEN)
+    .single();
+
+  if (existing) {
+    await supabase.from('likes').delete().eq('id', existing.id);
+  } else {
+    await supabase.from('likes').insert({ link_id: linkId, user_token: USER_TOKEN });
+  }
+  loadLinks();
+}
+
+async function openComments(linkId, title) {
+  currentLinkId = linkId;
+  document.getElementById('modal-title').innerText = title;
+  modal.style.display = 'block';
+  loadComments();
+}
+
+async function loadComments() {
+  const { data: comments } = await supabase
+    .from('comments')
+    .select('*')
+    .eq('link_id', currentLinkId)
+    .order('created_at', { ascending: false });
+
+  document.getElementById('comments-list').innerHTML = comments?.map(c => `
+    <div class="comment">
+      <strong>${c.author_name}</strong>
+      <p>${c.text}</p>
+      <small>${new Date(c.created_at).toLocaleString('pt-BR')}</small>
+    </div>
+  `).join('') || '<p>Nenhum comentário ainda.</p>';
+}
+
+document.getElementById('comment-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await supabase.from('comments').insert({
+    link_id: currentLinkId,
+    author_name: document.getElementById('author-name').value,
+    text: document.getElementById('comment-text').value
+  });
+  e.target.reset();
+  loadComments();
+  loadLinks();
+});
+
+closeModal.onclick = () => modal.style.display = 'none';
+window.onclick = (e) => {
+  if (e.target == modal) modal.style.display = 'none';
+}
+
+supabase.channel('realtime')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'likes' }, loadLinks)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, () => {
+    loadLinks();
+    if (modal.style.display === 'block') loadComments();
+  })
+  .subscribe();
+
+loadLinks();
+  </script>
+</body>
+</html>
